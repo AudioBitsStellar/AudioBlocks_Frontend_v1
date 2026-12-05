@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { Geist, Geist_Mono } from 'next/font/google';
+import Script from 'next/script';
 import { MotionConfig } from 'framer-motion';
 import { Toaster } from 'sonner';
 import './globals.css';
@@ -8,14 +9,18 @@ import 'slick-carousel/slick/slick-theme.css';
 import AccessibilityAnnouncer from '@/components/AccessibilityAnnouncer';
 import AnalyticsConsentBanner from '@/components/AnalyticsConsentBanner';
 import AnalyticsScript from '@/components/AnalyticsScript';
+import ApiOutageBanner from '@/components/ApiOutageBanner';
 import MswProvider from '@/components/common/MswProvider';
+import SupportWidget from '@/components/common/SupportWidget';
 import EnvCheck from '@/components/EnvCheck';
+import SentryErrorBoundary from '@/components/SentryErrorBoundary';
 import SWRegister from '@/components/SWRegister';
 import { ThemeScript } from '@/components/ThemeScript';
 import RouteProgress from '@/components/ui/RouteProgress';
+import WebVitalsReporter from '@/components/WebVitalsReporter';
 import PrivyAuthProvider from '@/context/PrivyAuthProvider';
 import Provider from '@/context/provider';
-import SentryErrorBoundary from '@/components/SentryErrorBoundary';
+import { UserPreferencesProvider } from '@/context/UserPreferencesContext';
 import type { Metadata } from 'next';
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -56,6 +61,9 @@ export default function RootLayout({
     <html lang="en">
       <head>
         <ThemeScript />
+        {/* #815 — runtime feature-flag overrides. `beforeInteractive` loads this
+            before any app code runs, so flags resolve on the first render. */}
+        <Script id="runtime-config" src={RUNTIME_CONFIG_SCRIPT_PATH} strategy="beforeInteractive" />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
@@ -68,24 +76,27 @@ export default function RootLayout({
           <MswProvider>
             <PrivyAuthProvider>
               <Provider>
-                <SentryErrorBoundary>
-                  <Suspense fallback={null}>
-                    <RouteProgress />
-                  </Suspense>
-                  <SWRegister />
-                  <EnvCheck />
-                  <AccessibilityAnnouncer />
-                  <a
-                    className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-9999 focus:bg-white focus:text-black focus:px-4 focus:py-2 focus:rounded focus:font-semibold"
-                    href="#main-content"
-                  >
-                    Skip to main content
-                  </a>
-                  <Toaster closeButton position="bottom-right" />
-                  {children}
-                  <AnalyticsConsentBanner />
-                  <AnalyticsScript />
-                </SentryErrorBoundary>
+                <UserPreferencesProvider>
+                  <SentryErrorBoundary>
+                    <Suspense fallback={null}>
+                      <RouteProgress />
+                    </Suspense>
+                    <SWRegister />
+                    <EnvCheck />
+                    <AccessibilityAnnouncer />
+                    <a
+                      className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-9999 focus:bg-white focus:text-black focus:px-4 focus:py-2 focus:rounded focus:font-semibold"
+                      href="#main-content"
+                    >
+                      Skip to main content
+                    </a>
+                    <Toaster closeButton position="bottom-right" />
+                    {children}
+                    <SupportWidget />
+                    <AnalyticsConsentBanner />
+                    <AnalyticsScript />
+                  </SentryErrorBoundary>
+                </UserPreferencesProvider>
               </Provider>
             </PrivyAuthProvider>
           </MswProvider>
