@@ -14,6 +14,26 @@ function createMockRequest(url: string, cookies: Record<string, string> = {}) {
   return req;
 }
 
+const toBase64Url = (text: string) =>
+  btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/**
+ * A JWT whose payload segment, once base64url encoded, contains `-` or `_` and
+ * needs padding, which plain `atob` rejects. The name is varied until the
+ * encoding has those characters, so the test does not depend on a fixed time.
+ */
+const createBase64UrlJwt = (expInSecondsFromNow: number) => {
+  const exp = Math.floor(Date.now() / 1000) + expInSecondsFromNow;
+  for (let i = 0; i < 10_000; i++) {
+    const json = JSON.stringify({ exp, sub: 'user_123', name: `listener ?>${i}~` });
+    const standard = btoa(json);
+    if (/[+/]/.test(standard) && standard.endsWith('=')) {
+      return `${toBase64Url('{"alg":"HS256","typ":"JWT"}')}.${toBase64Url(json)}.signature`;
+    }
+  }
+  throw new Error('could not build a base64url payload with - or _');
+};
+
 const createFakeJwt = (expInSecondsFromNow: number) => {
   const exp = Math.floor(Date.now() / 1000) + expInSecondsFromNow;
   const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
@@ -75,6 +95,42 @@ describe('middleware redirect-to-login (#470)', () => {
     });
     const res = middleware(req);
     expect(res.status).toBe(307);
+  });
+
+  it('accepts a base64url session token whose payload has - or _ and no padding (#656)', () => {
+    const token = createBase64UrlJwt(3600);
+    expect(token.split('.')[1]).toMatch(/[-_]/);
+    expect(token.split('.')[1]).not.toMatch(/[+/=]/);
+    const req = createMockRequest('http://localhost:3000/dashboard', {
+      [AUTH.SESSION_COOKIE_NAME]: token,
+    });
+    expect(middleware(req).status).toBe(200);
+  });
+
+  it('still redirects an expired base64url session token', () => {
+    const req = createMockRequest('http://localhost:3000/dashboard', {
+      [AUTH.SESSION_COOKIE_NAME]: createBase64UrlJwt(-3600),
+    });
+    const res = middleware(req);
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location')).toContain('auth=login');
+  });
+
+  it('redirects a malformed session token', () => {
+    for (const bad of ['not-a-jwt', 'a.b', 'a.!!!.c', `x.${btoa('not json')}.y`]) {
+      const req = createMockRequest('http://localhost:3000/dashboard', {
+        [AUTH.SESSION_COOKIE_NAME]: bad,
+      });
+      expect(middleware(req).status).toBe(307);
+    }
+  });
+
+  it('treats a session token without exp as not expired', () => {
+    const payload = toBase64Url(JSON.stringify({ sub: 'user_123' }));
+    const req = createMockRequest('http://localhost:3000/dashboard', {
+      [AUTH.SESSION_COOKIE_NAME]: `${toBase64Url('{"alg":"HS256"}')}.${payload}.signature`,
+    });
+    expect(middleware(req).status).toBe(200);
   });
 
   it('redirects when session token is expired', () => {

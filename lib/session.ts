@@ -1,5 +1,6 @@
 import Cookies from 'js-cookie';
 import { AUTH } from './constants';
+import { decodeJwtPayload } from './jwt';
 
 /**
  * Whether the browser holds an AudioBlocks auth cookie. This only checks that a
@@ -21,17 +22,10 @@ export function hasAuthSession(): boolean {
  */
 export function getTokenExpiry(token: string | undefined | null): number | null {
   if (!token) return null;
-  const payload = token.split('.')[1];
+  const payload = decodeJwtPayload(token);
   if (!payload) return null;
-
-  try {
-    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
-    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
-    const { exp } = JSON.parse(atob(padded)) as { exp?: unknown };
-    return typeof exp === 'number' && Number.isFinite(exp) ? exp * 1000 : null;
-  } catch {
-    return null;
-  }
+  const { exp } = payload;
+  return typeof exp === 'number' && Number.isFinite(exp) ? exp * 1000 : null;
 }
 
 /**
