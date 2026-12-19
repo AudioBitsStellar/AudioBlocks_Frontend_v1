@@ -1,84 +1,65 @@
 'use client';
 
+import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { useState, useRef, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { useGetProfile, useUpdateProfile } from '@/hooks/useProfile';
-import AvatarCrop from '@/components/common/dashboard/AvatarCrop';
 import { toast } from 'sonner';
+import AvatarCrop from '@/components/common/dashboard/AvatarCrop';
+import { Modal } from '@/components/ui/Modal';
+import { profileFormSchema, useFormState } from '@/hooks/useFormState';
+import { useGetProfile, useUpdateProfile } from '@/hooks/useProfile';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
+import { sanitizeUserInput } from '@/lib/sanitize';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const MAX_SIZE_MB = 5;
-
 const MAX_DISPLAY_NAME = 50;
-const MAX_BIO = 160;
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
-const URL_REGEX = /^https?:\/\/.+\..+/;
-const TWITTER_REGEX = /^@?[A-Za-z0-9_]{1,15}$/;
-
-interface FormErrors {
-  displayName?: string;
-  bio?: string;
-  website?: string;
-  twitter?: string;
-  coverImage?: string;
-}
-
-function validate(
-  displayName: string,
-  bio: string,
-  website: string,
-  twitter: string
-): FormErrors {
-  const errors: FormErrors = {};
-
-  if (!displayName.trim()) {
-    errors.displayName = 'Display name is required.';
-  } else if (displayName.trim().length > MAX_DISPLAY_NAME) {
-    errors.displayName = `Display name must be ${MAX_DISPLAY_NAME} characters or fewer.`;
-  }
-
-  if (bio.length > MAX_BIO) {
-    errors.bio = `Bio must be ${MAX_BIO} characters or fewer.`;
-  }
-
-  if (website && !URL_REGEX.test(website)) {
-    errors.website = 'Enter a valid URL starting with http:// or https://';
-  }
-
-  if (twitter && !TWITTER_REGEX.test(twitter)) {
-    errors.twitter = 'Enter a valid X username (1–15 characters, letters, numbers, or _).';
-  }
-
-  return errors;
-}
+const MAX_BIO = 500;
 
 const EditProfile = () => {
   const router = useRouter();
   const { data: profile, isLoading } = useGetProfile();
   const { mutate: update, isPending } = useUpdateProfile();
 
-  const [displayName, setDisplayName] = useState('');
-  const [bio, setBio] = useState('');
-  const [website, setWebsite] = useState('');
-  const [twitter, setTwitter] = useState('');
+  const {
+    values,
+    handleChange,
+    handleBlur,
+    errors,
+    isFormValid,
+    isFormDirty,
+    isSubmitting,
+    fieldError,
+    reset,
+    submit,
+  } = useFormState(
+    {
+      displayName: '',
+      bio: '',
+      website: '',
+      twitter: '',
+    },
+    profileFormSchema
+  );
+
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [cropOpen, setCropOpen] = useState(false);
   const [rawImageSrc, setRawImageSrc] = useState<string>('');
-  const [touched, setTouched] = useState<Record<string, boolean>>({});
-  const [isDirty, setIsDirty] = useState(false);
+  const isDirty = isFormDirty();
+  const { isDialogOpen, leaveWithoutSaving, navigate, stay } = useUnsavedChangesGuard(isDirty);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const errors = validate(displayName, bio, website, twitter);
 
   useEffect(() => {
     if (profile) {
-      setDisplayName(profile.name || profile.username || '');
-      setBio(profile.bio || '');
-      setWebsite(profile.website || '');
-      setTwitter(profile.twitter || '');
+      const nextValues = {
+        displayName: profile.name || profile.username || '',
+        bio: profile.bio || '',
+        website: profile.website || '',
+        twitter: profile.twitter || '',
+      };
+      reset(nextValues);
     }
-  }, [profile]);
+  }, [profile, reset]);
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -110,42 +91,40 @@ const EditProfile = () => {
     setAvatarPreview(croppedDataUrl);
   };
 
-  const isFormValid =
-    Object.keys(errors).length === 0 && displayName.trim().length > 0;
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // Mark all fields as touched so errors show on submit attempt
-    setTouched({ displayName: true, bio: true, website: true, twitter: true });
-    if (!isFormValid) return;
-    update(
-      { name: displayName, bio, website, twitter },
-      {
-        onSuccess: () => {
-          setIsDirty(false);
-          router.push('/dashboard/profile');
-        },
-      }
-    );
+    void submit(async (data) => {
+      await new Promise<void>((resolve, reject) => {
+        update(
+          {
+            name: sanitizeUserInput(data.displayName),
+            bio: sanitizeUserInput(data.bio),
+            website: data.website,
+            twitter: data.twitter,
+          },
+          {
+            onSuccess: () => {
+              reset(data);
+              router.push('/dashboard/profile');
+              resolve();
+            },
+            onError: () => reject(new Error('Failed to save profile.')),
+          }
+        );
+      });
+    }).catch(() => undefined);
   };
 
   const handleBack = () => {
-    router.push('/dashboard/profile');
+    navigate('/dashboard/profile');
   };
-
-  const handleBlur = (field: string) => {
-    setTouched((prev) => ({ ...prev, [field]: true }));
-  };
-
-  const fieldError = (field: keyof FormErrors) =>
-    touched[field] ? errors[field] : undefined;
 
   return (
     <div className="min-h-screen">
       <div className="mb-4">
         <button
-          onClick={handleBack}
           className="bg-pink-600 cursor-pointer font-semibold text-xs px-4 py-3 rounded-lg"
+          onClick={handleBack}
         >
           Profile
         </button>
@@ -159,35 +138,35 @@ const EditProfile = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-30">
-          <form onSubmit={handleSubmit} className="lg:col-span-2 space-y-6" noValidate>
+          <form noValidate className="lg:col-span-2 space-y-6" onSubmit={handleSubmit}>
             {/* Display Name */}
             <div>
               <label className="block mb-2 text-base font-medium">
                 Display name <span className="text-pink-500">*</span>
               </label>
               <input
-                type="text"
-                placeholder="Add Display name"
-                maxLength={MAX_DISPLAY_NAME + 1}
+                aria-describedby={fieldError('displayName') ? 'displayName-error' : undefined}
+                aria-invalid={!!fieldError('displayName')}
                 className={`w-full bg-[#1A1A1A] text-white rounded-lg px-4 py-2 placeholder:text-sm placeholder:text-[#4B4B4B] focus:outline-none ${
                   fieldError('displayName') ? 'ring-1 ring-red-500' : ''
                 }`}
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
+                maxLength={MAX_DISPLAY_NAME + 1}
+                placeholder="Add Display name"
+                type="text"
+                value={values.displayName}
                 onBlur={() => handleBlur('displayName')}
-                aria-invalid={!!fieldError('displayName')}
-                aria-describedby={fieldError('displayName') ? 'displayName-error' : undefined}
+                onChange={(e) => handleChange('displayName', e.target.value)}
               />
               <div className="flex justify-between mt-1">
                 {fieldError('displayName') ? (
-                  <p id="displayName-error" className="text-red-400 text-xs">
+                  <p className="text-red-400 text-xs" id="displayName-error">
                     {fieldError('displayName')}
                   </p>
                 ) : (
                   <span />
                 )}
                 <span className="text-xs text-gray-500 ml-auto">
-                  {displayName.length}/{MAX_DISPLAY_NAME}
+                  {values.displayName.length}/{MAX_DISPLAY_NAME}
                 </span>
               </div>
             </div>
@@ -196,28 +175,28 @@ const EditProfile = () => {
             <div>
               <label className="block mb-2 text-base font-medium">Short bio</label>
               <input
-                type="text"
-                placeholder="Tell about yourself in a few words"
-                maxLength={MAX_BIO + 1}
+                aria-describedby={fieldError('bio') ? 'bio-error' : undefined}
+                aria-invalid={!!fieldError('bio')}
                 className={`w-full bg-[#1A1A1A] text-white rounded-lg px-4 py-2 placeholder:text-sm placeholder:text-[#4B4B4B] focus:outline-none ${
                   fieldError('bio') ? 'ring-1 ring-red-500' : ''
                 }`}
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
+                maxLength={MAX_BIO + 1}
+                placeholder="Tell about yourself in a few words"
+                type="text"
+                value={values.bio}
                 onBlur={() => handleBlur('bio')}
-                aria-invalid={!!fieldError('bio')}
-                aria-describedby={fieldError('bio') ? 'bio-error' : undefined}
+                onChange={(e) => handleChange('bio', e.target.value)}
               />
               <div className="flex justify-between mt-1">
                 {fieldError('bio') ? (
-                  <p id="bio-error" className="text-red-400 text-xs">
+                  <p className="text-red-400 text-xs" id="bio-error">
                     {fieldError('bio')}
                   </p>
                 ) : (
                   <span />
                 )}
                 <span className="text-xs text-gray-500 ml-auto">
-                  {bio.length}/{MAX_BIO}
+                  {values.bio.length}/{MAX_BIO}
                 </span>
               </div>
             </div>
@@ -226,19 +205,19 @@ const EditProfile = () => {
             <div>
               <label className="block mb-2 text-base font-medium">Website URL</label>
               <input
-                type="url"
-                placeholder="https://"
+                aria-describedby={fieldError('website') ? 'website-error' : undefined}
+                aria-invalid={!!fieldError('website')}
                 className={`w-full bg-[#1A1A1A] text-white rounded-lg px-4 py-2 placeholder:text-sm placeholder:text-[#4B4B4B] focus:outline-none ${
                   fieldError('website') ? 'ring-1 ring-red-500' : ''
                 }`}
-                value={website}
-                onChange={(e) => setWebsite(e.target.value)}
+                placeholder="https://"
+                type="url"
+                value={values.website}
                 onBlur={() => handleBlur('website')}
-                aria-invalid={!!fieldError('website')}
-                aria-describedby={fieldError('website') ? 'website-error' : undefined}
+                onChange={(e) => handleChange('website', e.target.value)}
               />
               {fieldError('website') && (
-                <p id="website-error" className="text-red-400 text-xs mt-1">
+                <p className="text-red-400 text-xs mt-1" id="website-error">
                   {fieldError('website')}
                 </p>
               )}
@@ -248,52 +227,50 @@ const EditProfile = () => {
             <div>
               <label className="block mb-2 text-base font-medium">X (Twitter)</label>
               <input
-                type="text"
-                placeholder="Enter your X username"
+                aria-describedby={fieldError('twitter') ? 'twitter-error' : undefined}
+                aria-invalid={!!fieldError('twitter')}
                 className={`w-full bg-[#1A1A1A] text-white rounded-lg px-4 py-2 placeholder:text-sm placeholder:text-[#4B4B4B] focus:outline-none ${
                   fieldError('twitter') ? 'ring-1 ring-red-500' : ''
                 }`}
-                value={twitter}
-                onChange={(e) => setTwitter(e.target.value)}
+                placeholder="Enter your X username"
+                type="text"
+                value={values.twitter}
                 onBlur={() => handleBlur('twitter')}
-                aria-invalid={!!fieldError('twitter')}
-                aria-describedby={fieldError('twitter') ? 'twitter-error' : undefined}
+                onChange={(e) => handleChange('twitter', e.target.value)}
               />
               {fieldError('twitter') && (
-                <p id="twitter-error" className="text-red-400 text-xs mt-1">
+                <p className="text-red-400 text-xs mt-1" id="twitter-error">
                   {fieldError('twitter')}
                 </p>
               )}
             </div>
 
             <button
-              type="submit"
-              disabled={isPending || !isFormValid}
               className="bg-pink-600 text-white px-6 py-2 rounded-md font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={isPending || isSubmitting || !isFormValid}
+              type="submit"
             >
-              {isPending ? 'Saving…' : 'Save'}
+              {isPending || isSubmitting ? 'Saving…' : 'Save'}
             </button>
           </form>
 
           <div className="bg-[#1A1A1A] h-85 rounded-xl shadow-md p-3 flex flex-col max-w-xs">
             <Image
-              src={avatarPreview || profile?.profileImage || '/dashboard/profiledefault.png'}
               alt="User Profile"
-              width={300}
-              height={200}
               className="rounded-lg mb-4 object-cover w-full h-40"
+              height={200}
+              src={avatarPreview || profile?.profileImage || '/dashboard/profiledefault.png'}
+              width={300}
             />
             <h3 className="font-semibold text-lg mb-1">Profile</h3>
             <p className="text-sm font-medium text-gray-400 text-left mb-4">
               Make your profile stand out with a striking avatar
             </p>
-            {errors.coverImage && (
-              <p className="text-red-400 text-xs mb-2">{errors.coverImage}</p>
-            )}
+            {errors.coverImage && <p className="text-red-400 text-xs mb-2">{errors.coverImage}</p>}
             <button
+              className="border cursor-pointer font-semibold border-white w-full rounded-md px-4 py-2 text-sm hover:bg-white hover:text-black transition"
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="border cursor-pointer font-semibold border-white w-full rounded-md px-4 py-2 text-sm hover:bg-white hover:text-black transition"
             >
               Change Avatar
             </button>
@@ -302,9 +279,9 @@ const EditProfile = () => {
             </p>
             <input
               ref={fileInputRef}
-              type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
               className="hidden"
+              type="file"
               onChange={handleImageSelect}
             />
           </div>
@@ -312,11 +289,35 @@ const EditProfile = () => {
       )}
 
       <AvatarCrop
-        open={cropOpen}
-        onOpenChange={setCropOpen}
         imageSrc={rawImageSrc}
+        open={cropOpen}
         onCropComplete={handleCropComplete}
+        onOpenChange={setCropOpen}
       />
+
+      <Modal
+        description="You have unsaved profile changes. Leave this page without saving?"
+        open={isDialogOpen}
+        title="Unsaved changes"
+        onClose={stay}
+      >
+        <div className="flex justify-end gap-3">
+          <button
+            className="rounded-md border border-border-dark px-4 py-2 text-sm text-white"
+            type="button"
+            onClick={stay}
+          >
+            Stay
+          </button>
+          <button
+            className="rounded-md bg-pink-600 px-4 py-2 text-sm font-semibold text-white"
+            type="button"
+            onClick={leaveWithoutSaving}
+          >
+            Leave without saving
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 };

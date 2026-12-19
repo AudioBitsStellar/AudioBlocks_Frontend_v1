@@ -2,27 +2,13 @@
 import {
   DynamicContextProvider,
 } from "@dynamic-labs/sdk-react-core";
-import { DynamicWagmiConnector } from "@dynamic-labs/wagmi-connector";
-import { createConfig, WagmiProvider } from "wagmi";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { http } from "viem";
-import { liskSepolia, mainnet, sepolia } from "viem/chains";
 import { EthereumWalletConnectors } from "@dynamic-labs/ethereum";
 import { ReactNode } from "react";
 import { SdkViewSectionType, SdkViewType } from "@dynamic-labs/sdk-api";
 import WrongNetworkBanner from "@/components/common/WrongNetworkBanner";
-
-
-const config = createConfig({
-	chains: [mainnet, sepolia, liskSepolia],
-	multiInjectedProviderDiscovery: false,
-	transports: {
-		[mainnet.id]: http(),
-    [liskSepolia.id]: http(),
-    [sepolia.id]: http()
-	},
-});
+import { StellarWalletProvider } from "@/context/StellarWalletContext";
 
 const queryClient = new QueryClient();
 
@@ -53,15 +39,13 @@ const  Provider=({ children }: { children: ReactNode })=> {
       ]}
 			}}
     >
-      <WagmiProvider config={config}>
-        <QueryClientProvider client={queryClient}>
-          <DynamicWagmiConnector>
-            <WrongNetworkBanner />
-            {children}
-          </DynamicWagmiConnector>
-          <ReactQueryDevtools initialIsOpen={false} />
-        </QueryClientProvider>
-      </WagmiProvider>
+      <QueryClientProvider client={queryClient}>
+        <StellarWalletProvider>
+          <WrongNetworkBanner />
+          {children}
+        </StellarWalletProvider>
+        <ReactQueryDevtools initialIsOpen={false} />
+      </QueryClientProvider>
     </DynamicContextProvider>
   );
 }

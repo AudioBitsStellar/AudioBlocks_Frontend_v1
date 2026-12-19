@@ -3,17 +3,16 @@
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useAccount } from 'wagmi';
 import Cookies from 'js-cookie';
 import { Auth } from '@/hooks/useAuth';
 import { useDynamicContext } from '@dynamic-labs/sdk-react-core';
 
 const Experience = () => {
-  const { setShowAuthFlow } = useDynamicContext();
+  const { setShowAuthFlow, user } = useDynamicContext();
   const route = useRouter();
-  const { isConnected } = useAccount();
   const token = Cookies.get('audioblocks_jwt');
   const { setShouldTriggerSignature } = Auth();
+  const isConnected = !!user;
 
   const handleAuthentication = async () => {
     setShouldTriggerSignature(true);

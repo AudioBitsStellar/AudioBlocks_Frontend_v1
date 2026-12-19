@@ -1,10 +1,13 @@
+import Hero from '@/components/common/home/Hero';
+import HomeSections from './HomeSections';
 import type { Metadata } from 'next';
-import Hero from '../../components/common/home/Hero';
-import Featured from '../../components/common/home/Featured';
-import HowItWorks from '../../components/common/home/HowItWorks';
-import Discover from '../../components/common/home/Discover';
-import SoundsSection from '@/components/common/home/SoundSection';
-import Experience from '../../components/common/home/Experience';
+
+/**
+ * #830 (PERF-05): Cache the public home page with Incremental Static Regeneration (ISR).
+ * Serves statically generated HTML at edge/CDN for near-zero TTFB; revalidates in the
+ * background at most once every 60 seconds when incoming traffic arrives.
+ */
+export const revalidate = 60;
 
 const TITLE = 'AudioBlocks — Stream, Earn & Collect Music NFTs';
 const DESCRIPTION =
@@ -31,11 +34,7 @@ export default function Home() {
   return (
     <>
       <Hero />
-      <Featured />
-      <SoundsSection/>
-      <HowItWorks />
-      <Discover />
-      <Experience/>
+      <HomeSections />
     </>
   );
 }

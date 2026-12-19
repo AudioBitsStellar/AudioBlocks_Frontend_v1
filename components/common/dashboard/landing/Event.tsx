@@ -1,7 +1,7 @@
 'use client';
 import { ArrowRight } from 'lucide-react';
-import Image from 'next/image';
 import Slider from 'react-slick';
+import { ArtworkImage } from '@/components/ui/ArtworkImage';
 import { NextArrow, PrevArrow } from './NavigationArrow';
 
 const Event = () => {
@@ -76,13 +76,14 @@ const Event = () => {
               {upcomingEvents.map((event, index) => (
                 <div key={index} className="px-2 shadow-2xl">
                   <div className="bg-[#1E1E1E3D] rounded-2xl  p-4">
-                    <div className="w-full h-50 rounded-lg overflow-hidden mx-auto">
-                      <Image
-                        src={event.image}
+                    <div className="relative w-full h-50 rounded-lg overflow-hidden mx-auto">
+                      <ArtworkImage
+                        fill
                         alt={event.name}
-                        width={384}
-                        height={256}
-                        className="w-full h-full object-cover"
+                        className="object-cover"
+                        sizes="384px"
+                        src={event.image}
+                        title={event.name}
                       />
                     </div>
 

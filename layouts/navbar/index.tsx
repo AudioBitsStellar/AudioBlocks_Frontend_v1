@@ -1,15 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { ArrowRight, Menu, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useDynamicContext } from '@dynamic-labs/sdk-react-core';
 import { Variants, motion, AnimatePresence } from 'framer-motion';
-import { DynamicUserProfile, useDynamicContext } from '@dynamic-labs/sdk-react-core';
-import { Auth } from '@/hooks/useAuth';
-import FullScreenLoader from '@/components/common/home/FullScreenLoader';
+import Cookies from 'js-cookie';
+import { ArrowRight, Menu, X } from 'lucide-react';
 import { toast } from 'sonner';
+import AccountMenu from '@/components/auth/AccountMenu';
+import ConnectWalletPrompt from '@/components/auth/ConnectWalletPrompt';
+import { SocialLoginButtons } from '@/components/auth/SocialLoginButtons';
+import SearchOverlay from '@/components/common/SearchOverlay';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Auth } from '@/hooks/useAuth';
+import { useLogout } from '@/hooks/useLogout';
 
 /**
  * True if the visitor has no injected EVM wallet extension at all
@@ -33,10 +40,100 @@ const Navbar = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
-  const {setShouldTriggerSignature, loading} = Auth();
+  // Auth() mounts the signature flow and the #476 role-selection listener for
+  // every public page; nothing is destructured because the prompt now owns the
+  // sign-in trigger UI.
+  const { setShouldTriggerSignature } = Auth();
+  const mobileMenuRef = useRef<HTMLDivElement | null>(null);
+  const mobileCloseRef = useRef<HTMLButtonElement | null>(null);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const mobileMenuWasOpenRef = useRef(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const route = useRouter();
 
-  const { setShowAuthFlow } = useDynamicContext();
+  const closeMobileMenu = useCallback(() => setIsMenuOpen(false), []);
+
+  useEffect(() => {
+    if (!isMenuOpen) {
+      if (mobileMenuWasOpenRef.current) {
+        mobileMenuTriggerRef.current?.focus();
+        mobileMenuWasOpenRef.current = false;
+      }
+      return;
+    }
+
+    mobileMenuWasOpenRef.current = true;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    mobileCloseRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isMenuOpen]);
+
+  const handleMobileMenuKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if ((e.target as HTMLElement).closest('[role="menu"]')) return;
+        closeMobileMenu();
+        return;
+      }
+      if (e.key === 'Tab') {
+        if ((e.target as HTMLElement).closest('[role="menu"]')) return;
+        const focusable = mobileMenuRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (!focusable || focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (
+          e.shiftKey &&
+          (document.activeElement === first ||
+            !mobileMenuRef.current?.contains(document.activeElement))
+        ) {
+          e.preventDefault();
+          last.focus();
+        } else if (
+          !e.shiftKey &&
+          (document.activeElement === last ||
+            !mobileMenuRef.current?.contains(document.activeElement))
+        ) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    },
+    [closeMobileMenu]
+  );
+
   const { setShowDynamicUserProfile, user } = useDynamicContext();
+  const { logout } = useLogout();
+
+  // #476 — open the differentiated listener/artist connect-wallet prompt
+  // instead of dropping every visitor into the same Dynamic auth flow.
+  const [isWalletPromptOpen, setIsWalletPromptOpen] = useState(false);
+
+  // #470 — If an unauthenticated visitor was redirected to login with returnTo, auto-open the prompt
+  useEffect(() => {
+    if (typeof window !== 'undefined' && !user?.userId) {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('returnTo') || params.get('auth') === 'login') {
+        setIsWalletPromptOpen(true);
+      }
+    }
+  }, [user?.userId, pathname]);
+
+  useEffect(() => {
+    setIsUserMenuOpen(false);
+  }, [pathname]);
+
+  const avatarInitial = (user?.email?.[0] ?? 'A').toUpperCase();
+
+  const logOut = async () => {
+    setIsUserMenuOpen(false);
+    setIsMenuOpen(false);
+    await logout({ redirectTo: '/' });
+  };
 
   const handleAuthentication = async () => {
     if (!hasInjectedWallet()) {
@@ -44,18 +141,16 @@ const Navbar = () => {
         'No wallet extension detected. You can still sign in with email below, or install a wallet like MetaMask.',
         {
           action: {
-            label: 'Get MetaMask',
-            onClick: () => window.open('https://metamask.io/download/', '_blank'),
+            label: 'Wallet guide',
+            onClick: () => window.location.assign('/help/wallet'),
           },
           duration: 8000,
         }
       );
     }
-    setShouldTriggerSignature(true);
-    setShowAuthFlow(true);
+    setIsWalletPromptOpen(true);
   };
 
-  
   useEffect(() => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 20);
@@ -102,55 +197,68 @@ const Navbar = () => {
     >
       <div className="flex h-[51px] items-center justify-between py-4 max-w-11/12 mx-auto">
         {/* Logo */}
-        <div className="flex items-center gap-2">
-          <Image src="/logo2.png" height={100} width={100} alt="AudioBlocks Logo" />
+        <div className="flex items-center gap-4">
+          <Image alt="AudioBlocks Logo" height={100} src="/logo2.png" width={100} />
+          <ThemeToggle />
         </div>
 
         {/* Desktop Nav */}
         <div className="hidden md:flex bg-[#0F0F0F] rounded-full border border-gray-800 p-1 items-center justify-between">
-          <Link href="/" className={linkClass('/')}>
+          <Link className={linkClass('/')} href="/">
             Home
           </Link>
-          <Link href="/artist-hub" className={linkClass('/artist-hub')}>
+          <Link className={linkClass('/artist-hub')} href="/artist-hub">
             Artist Hub
           </Link>
-          <Link href="/marketPlace" className={linkClass('/marketPlace')}>
+          <Link className={linkClass('/marketPlace')} href="/marketPlace">
             Marketplace
           </Link>
-          <Link href="/collective" className={linkClass('/collective')}>
+          <Link className={linkClass('/collective')} href="/collective">
             Collective
           </Link>
         </div>
 
         {/* Sign In */}
         <div className="hidden md:flex">
+          <ConnectWalletPrompt
+            open={isWalletPromptOpen}
+            onClose={() => setIsWalletPromptOpen(false)}
+          />
           {!user?.userId ? (
-            <button
-              onClick={handleAuthentication}
-              className="px-4 cursor-pointer py-2 gap-3 rounded-full bg-[#D2045B] hover:bg-[#B8043F] flex justify-between items-center text-white font-bold transition-all duration-200 whitespace-nowrap text-sm hover:scale-105 shadow-lg hover:shadow-xl"
-            >
-              Sign in
-              <div className="bg-black rounded-full p-1">
-                <ArrowRight className="h-4 w-4 rotate-[300deg]" />
-              </div>
-            </button>
+            <>
+              <SocialLoginButtons onLoginStart={() => setShouldTriggerSignature(true)} />
+              <button
+                className="px-4 cursor-pointer py-2 gap-3 rounded-full bg-[#D2045B] hover:bg-[#B8043F] flex justify-between items-center text-white font-bold transition-all duration-200 whitespace-nowrap text-sm hover:scale-105 shadow-lg hover:shadow-xl"
+                onClick={handleAuthentication}
+              >
+                Sign in
+                <div className="bg-black rounded-full p-1">
+                  <ArrowRight className="h-4 w-4 rotate-[300deg]" />
+                </div>
+              </button>
+            </>
           ) : (
-            <button
-              className="px-4 cursor-pointer py-2 gap-3 rounded-4xl bg-[#D2045B] hover:bg-[#B8043F] flex justify-between items-center text-white font-bold transition-all duration-200 whitespace-nowrap text-sm hover:scale-105 shadow-lg hover:shadow-xl"
-              onClick={() => setShowDynamicUserProfile(true)}
-            >
-              {user?.email} 
-            </button>
+            <AccountMenu
+              email={user?.email}
+              initial={avatarInitial}
+              isOpen={isUserMenuOpen}
+              variant="desktop"
+              onLogout={logOut}
+              onOpenChange={setIsUserMenuOpen}
+            />
           )}
-
-          <DynamicUserProfile />
         </div>
 
         {/* Mobile Menu Button */}
         <div className="flex md:hidden">
           <button
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
+            ref={mobileMenuTriggerRef}
+            aria-controls="mobile-navigation-menu"
+            aria-expanded={isMenuOpen}
+            aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             className="p-2 rounded-md focus:outline-none focus:ring-2 focus:ring-[#D2045B]"
+            type="button"
+            onClick={() => setIsMenuOpen((open) => !open)}
           >
             {isMenuOpen ? (
               <X className="h-6 w-6 text-white" />
@@ -165,56 +273,86 @@ const Navbar = () => {
       <AnimatePresence>
         {isMenuOpen && (
           <motion.div
-            variants={menuVariants}
-            initial="hidden"
-            animate="visible"
-            exit="exit"
-            className="fixed top-0 right-0 bottom-0 w-4/5 max-w-xs bg-[#000] z-50 shadow-lg border-l border-gray-900"
+            ref={mobileMenuRef}
+            animate={{ opacity: 1 }}
+            aria-label="Navigation menu"
+            aria-modal="true"
+            className="fixed inset-0 z-50 flex justify-end bg-black/60 md:hidden"
+            exit={{ opacity: 0 }}
+            id="mobile-navigation-menu"
+            initial={{ opacity: 0 }}
+            role="dialog"
+            onClick={closeMobileMenu}
+            onKeyDown={handleMobileMenuKeyDown}
           >
-            <div className="flex justify-between items-center p-4 border-b border-gray-700">
-              <Image src="/logo2.png" height={40} width={40} alt="AudioBlocks Logo" />
-              <button onClick={() => setIsMenuOpen(false)}>
-                <X className="h-6 w-6 text-white" />
-              </button>
-            </div>
+            <motion.div
+              animate="visible"
+              className="fixed top-0 right-0 bottom-0 w-4/5 max-w-xs bg-[#000] z-50 shadow-lg border-l border-gray-900"
+              exit="exit"
+              initial="hidden"
+              variants={menuVariants}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex justify-between items-center p-4 border-b border-gray-700">
+                <Image alt="AudioBlocks Logo" height={40} src="/logo2.png" width={40} />
+                <button
+                  ref={mobileCloseRef}
+                  aria-label="Close navigation menu"
+                  type="button"
+                  onClick={closeMobileMenu}
+                >
+                  <X className="h-6 w-6 text-white" />
+                </button>
+              </div>
 
-            <div className="flex flex-col gap-4 px-6 py-6">
-              {navLinks.map(({ name, href }) => (
-                <motion.div key={href} variants={itemVariants}>
-                  <Link
-                    href={href}
-                    className={`block text-base ${linkClass(href)}`}
-                    onClick={() => setIsMenuOpen(false)}
-                  >
-                    {name}
-                  </Link>
+              <div className="flex flex-col gap-4 px-6 py-6">
+                {navLinks.map(({ name, href }) => (
+                  <motion.div key={href} variants={itemVariants}>
+                    <Link
+                      className={`block text-base ${linkClass(href)}`}
+                      href={href}
+                      onClick={closeMobileMenu}
+                    >
+                      {name}
+                    </Link>
+                  </motion.div>
+                ))}
+
+                <motion.div variants={itemVariants}>
+                  {!user?.userId ? (
+                    <>
+                      <button
+                        className="mt-6 w-full px-4 py-2 rounded-full bg-[#D2045B] hover:bg-[#B8043F] text-white font-medium text-sm flex justify-center items-center gap-2"
+                        onClick={handleAuthentication}
+                      >
+                        Sign in
+                        <div className="bg-black rounded-full p-1">
+                          <ArrowRight className="h-4 w-4 rotate-[300deg]" />
+                        </div>
+                      </button>
+                      <SocialLoginButtons
+                        className="mt-3 justify-center"
+                        onLoginStart={() => setShouldTriggerSignature(true)}
+                      />
+                    </>
+                  ) : (
+                    <AccountMenu
+                      email={user?.email}
+                      initial={avatarInitial}
+                      isOpen={isUserMenuOpen}
+                      variant="mobile"
+                      onLogout={logOut}
+                      onNavigate={closeMobileMenu}
+                      onOpenChange={setIsUserMenuOpen}
+                    />
+                  )}
                 </motion.div>
-              ))}
-
-              <motion.div variants={itemVariants}>
-                {!user?.userId ? (
-                  <button
-                    onClick={handleAuthentication}
-                    className="mt-6 w-full px-4 py-2 rounded-full bg-[#D2045B] hover:bg-[#B8043F] text-white font-medium text-sm flex justify-center items-center gap-2"
-                  >
-                    Sign in
-                    <div className="bg-black rounded-full p-1">
-                      <ArrowRight className="h-4 w-4 rotate-[300deg]" />
-                    </div>
-                  </button>
-                ) : (
-                  <button
-                    className="mt-6 w-full px-4 py-2 rounded-full bg-[#D2045B] hover:bg-[#B8043F] text-white font-medium text-sm flex justify-center items-center gap-2"
-                    onClick={() => setShowDynamicUserProfile(true)}
-                  >
-                    {user?.email}
-                  </button>
-                )}
-              </motion.div>
-            </div>
+              </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
+      <SearchOverlay />
     </nav>
   );
 };

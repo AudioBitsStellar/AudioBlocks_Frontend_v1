@@ -38,12 +38,13 @@ const Collective = () => {
           <div key={id} className={`rounded-2xl border ${collective.border}`}>
             <div className=" h-3/5 rounded-t-2xl w-full">
               <Image
-                width={900}
-                height={900}
-                className="object-cover w-full h-full rounded-t-2xl"
-                loading="lazy"
-                src={collective.image}
                 alt="image"
+                className="object-cover w-full h-full rounded-t-2xl"
+                height={900}
+                loading="lazy"
+                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                src={collective.image}
+                width={900}
               />
             </div>
             <div className="px-6 py-8">

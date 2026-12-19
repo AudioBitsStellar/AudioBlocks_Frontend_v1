@@ -1,10 +1,11 @@
 'use client';
-import Image from 'next/image';
-import Slider from 'react-slick';
-import { ArrowUpRight } from 'lucide-react';
-import { NextArrow, PrevArrow } from './landing/NavigationArrow';
 import Link from 'next/link';
+import { ArrowUpRight } from 'lucide-react';
+import Slider from 'react-slick';
+import { ArtworkImage } from '@/components/ui/ArtworkImage';
 import { useGetMerch } from '@/hooks/useExplore';
+import { isFeatureEnabled } from '@/lib/featureFlags';
+import { NextArrow, PrevArrow } from './landing/NavigationArrow';
 
 const collectiveSettings = {
   dots: false,
@@ -39,15 +40,18 @@ const MerchSkeleton = () => (
 const Merch = () => {
   const { data: items, isLoading, isError } = useGetMerch();
 
+  // #637: hide the section while /api/merch has no backend support.
+  if (!isFeatureEnabled('merch')) return null;
+
   return (
     <section>
       <div className="flex justify-between items-center pb-6 border-b">
-        <h1 className="text-2xl font-semibold text-[#A3A3A3] font-poppins leading-tight tracking-tight">
+        <h2 className="text-2xl font-semibold text-muted font-poppins leading-tight tracking-tight">
           Merch
-        </h1>
+        </h2>
         <Link
+          className="bg-[#1E181D] hover:bg-[#885FA8] text-muted hover:text-[#1E181D] rounded-full p-3"
           href="#"
-          className="bg-[#1E181D] hover:bg-[#885FA8] text-[#A3A3A3] hover:text-[#1E181D] rounded-full p-3"
         >
           <ArrowUpRight className="w-5 h-5" />
         </Link>
@@ -60,27 +64,30 @@ const Merch = () => {
           Failed to load merch. Please try again later.
         </p>
       ) : !items || items.length === 0 ? (
-        <p className="py-8 text-center text-sm text-[#A3A3A3]">
-          No merch available yet.
-        </p>
+        <p className="py-8 text-center text-sm text-muted">No merch available yet.</p>
       ) : (
         <div className="relative py-4 overflow-hidden">
-          <Slider {...collectiveSettings} aria-roledescription="carousel" aria-label="Merch carousel">
+          <Slider
+            {...collectiveSettings}
+            aria-label="Merch carousel"
+            aria-roledescription="carousel"
+          >
             {items.map((item) => (
               <div key={item.id} className="px-4">
-                <div className="w-full h-40 rounded-lg overflow-hidden mx-auto">
-                  <Image
-                    src={item.image}
+                <div className="relative w-full h-40 rounded-lg overflow-hidden mx-auto">
+                  <ArtworkImage
+                    fill
                     alt={item.artist}
-                    width={150}
-                    height={150}
-                    className="w-full h-full object-cover"
+                    className="object-cover"
+                    sizes="150px"
+                    src={item.image}
+                    title={item.song || item.artist}
                   />
                 </div>
-                <div className="py-2 text-center md:text-left text-white">
-                  <p className="text-sm font-bold">{item.song}</p>
-                  <p className="text-xs text-[#A3A3A3] font-normal">{item.artist}</p>
-                  <p className="text-sm font-medium">{item.description}</p>
+                <div className="py-2 text-center md:text-left text-white min-w-0">
+                  <p className="text-sm font-bold truncate">{item.song}</p>
+                  <p className="text-xs text-muted font-normal">{item.artist}</p>
+                  <p className="text-sm font-medium truncate">{item.description}</p>
                 </div>
               </div>
             ))}
