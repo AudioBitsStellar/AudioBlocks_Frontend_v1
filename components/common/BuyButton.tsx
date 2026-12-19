@@ -12,6 +12,8 @@ import { NetworkFeeDisplay } from '@/components/NetworkFeeDisplay';
 import { Modal } from '@/components/ui/Modal';
 import { useStellarWallet } from '@/context/StellarWalletContext';
 import { useSorobanRelay } from '@/hooks/useSorobanRelay';
+import { useStellarBalance } from '@/hooks/useStellarBalance';
+import { trackEvent } from '@/lib/analytics';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { extractFeeFromPrepareResponse } from '@/lib/sorobanFee';
 import { getSorobanErrorMessage, extractErrorCode } from '@/lib/walletErrors';
