@@ -13,11 +13,9 @@ export function sanitizeUserInput(value: string): string {
   return value
     // Drop script/style blocks and their contents outright.
     .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, '')
-    // Strip all remaining HTML tags.
+    // Strip all remaining HTML tags. Once tags are gone, leftover text such
+    // as `onclick=` or `javascript:` cannot form markup in a text node, and
+    // stripping it only mangled ordinary prose (#719).
     .replace(/<\/?[a-z][^>]*>/gi, '')
-    // Neutralize inline event-handler / javascript: URI patterns that
-    // could survive as plain text and be reinterpreted elsewhere.
-    .replace(/on\w+\s*=/gi, '')
-    .replace(/javascript:/gi, '')
     .trim();
 }
