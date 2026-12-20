@@ -3,18 +3,15 @@ import { sanitizeUserInput } from '@/lib/sanitize';
 
 describe('sanitizeUserInput', () => {
   describe('plain text', () => {
-    it('returns ordinary text unchanged', () => {
-      expect(sanitizeUserInput('Great track!')).toBe('Great track!');
-      expect(sanitizeUserInput('Tom & Jerry')).toBe('Tom & Jerry');
-    });
-
-    it('does not mangle words that look like handler attributes', () => {
-      expect(sanitizeUserInput('Producer | online = always')).toBe('Producer | online = always');
-      expect(sanitizeUserInput('onboarding = true')).toBe('onboarding = true');
-    });
-
-    it('does not mangle prose containing "javascript:"', () => {
-      expect(sanitizeUserInput("I love javascript: it's fun")).toBe("I love javascript: it's fun");
+    it.each([
+      'Great track!',
+      'Tom & Jerry',
+      'Producer | online = always',
+      'onboarding = true',
+      "I love javascript: it's fun",
+      '2 < 3 and 4 > 1',
+    ])('preserves %s', (text) => {
+      expect(sanitizeUserInput(text)).toBe(text);
     });
 
     it('trims surrounding whitespace', () => {
@@ -35,6 +32,10 @@ describe('sanitizeUserInput', () => {
 
     it('strips style blocks and their contents', () => {
       expect(sanitizeUserInput('<style>body { display: none; }</style>Hi')).toBe('Hi');
+      expect(sanitizeUserInput('<style>body { margin: 0; }</style >Hi')).toBe('Hi');
+      expect(sanitizeUserInput('<style-guide>Intro</style-guide><style>body {}</style>')).toBe(
+        'Intro'
+      );
     });
 
     it('strips nested tags but keeps their text', () => {
