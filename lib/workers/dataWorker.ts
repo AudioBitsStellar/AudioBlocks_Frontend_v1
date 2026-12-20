@@ -17,7 +17,6 @@ interface WorkerResponse {
   error?: string;
 }
 
-// Sort data by key
 function sortData(data: Record<string, unknown>[], key: string, direction: "asc" | "desc") {
   return [...data].sort((a, b) => {
     const aVal = a[key];
@@ -36,7 +35,6 @@ function sortData(data: Record<string, unknown>[], key: string, direction: "asc"
   });
 }
 
-// Filter data by search query
 function filterData(data: Record<string, unknown>[], query: string, fields: string[]) {
   const lowerQuery = query.toLowerCase();
   return data.filter((item) =>
@@ -47,7 +45,6 @@ function filterData(data: Record<string, unknown>[], query: string, fields: stri
   );
 }
 
-// Compute waveform peaks from audio buffer data
 function computeWaveform(audioData: Float32Array, bucketCount: number = 200): number[] {
   const bucketSize = Math.floor(audioData.length / bucketCount);
   const peaks: number[] = [];
@@ -68,7 +65,6 @@ function computeWaveform(audioData: Float32Array, bucketCount: number = 200): nu
   return peaks;
 }
 
-// Message handler
 self.onmessage = (e: MessageEvent<WorkerMessage>) => {
   const { id, type, payload } = e.data;
 
