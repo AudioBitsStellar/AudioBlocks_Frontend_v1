@@ -7,25 +7,12 @@ import { ThemeProvider } from '@/context/ThemeProvider';
 const STORAGE_KEY = 'theme-preference';
 
 function stubMatchMedia(matches = false) {
-  Object.defineProperty(window, 'matchMedia', {
-    configurable: true,
-    writable: true,
-    value: vi.fn().mockImplementation((query: string) => ({
-      matches,
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })),
-  });
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches, media: query }));
 }
 
-function renderToggle(defaultTheme: 'light' | 'dark' | 'system' = 'system') {
+function renderToggle() {
   return render(
-    <ThemeProvider defaultTheme={defaultTheme} storageKey={STORAGE_KEY}>
+    <ThemeProvider storageKey={STORAGE_KEY}>
       <ThemeToggle />
     </ThemeProvider>
   );
@@ -35,15 +22,16 @@ function toggleIconClass(container: HTMLElement) {
   return container.querySelector('button svg')?.getAttribute('class') ?? '';
 }
 
-describe('ThemeToggle (#984)', () => {
+describe('ThemeToggle', () => {
   beforeEach(() => {
-    localStorage.clear();
+    localStorage.removeItem(STORAGE_KEY);
     document.documentElement.classList.remove('light', 'dark');
     stubMatchMedia();
   });
 
   afterEach(() => {
-    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    localStorage.removeItem(STORAGE_KEY);
     document.documentElement.classList.remove('light', 'dark');
   });
 
@@ -79,16 +67,17 @@ describe('ThemeToggle (#984)', () => {
     await user.click(button);
     expect(toggleIconClass(container)).toContain('lucide-monitor');
     expect(localStorage.getItem(STORAGE_KEY)).toBe('system');
+    expect(document.documentElement).toHaveClass('light');
+    expect(document.documentElement).not.toHaveClass('dark');
   });
 
-  it('wraps from dark back to system', async () => {
-    const user = userEvent.setup();
-    const { container } = renderToggle('dark');
-
-    await user.click(screen.getByRole('button', { name: 'Toggle theme' }));
+  it('uses the dark system preference without saving an explicit choice', () => {
+    stubMatchMedia(true);
+    const { container } = renderToggle();
 
     expect(toggleIconClass(container)).toContain('lucide-monitor');
-    expect(localStorage.getItem(STORAGE_KEY)).toBe('system');
+    expect(document.documentElement).toHaveClass('dark');
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
   it('restores a persisted theme on mount', async () => {
