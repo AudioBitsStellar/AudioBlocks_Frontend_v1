@@ -7,8 +7,17 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
+"test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:soak": "playwright test --config playwright.soak.config.ts",
     "lint": "next lint",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run format:check && npm run lint && npm run type-check && npm test",
+    "check-env-sync": "node scripts/check-env-sync.mjs",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build",
+    "prebuild": "node scripts/check-production-flags.cjs"
   },
   "dependencies": {
     "@dynamic-labs/ethereum": "^4.23.0",
