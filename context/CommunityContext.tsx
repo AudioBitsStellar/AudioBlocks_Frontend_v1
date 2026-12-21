@@ -18,7 +18,7 @@ export interface CommunityContextValue {
   isOnline: boolean;
 }
 
-const CommunityContext = createContext<CommunityContextValue | null>(null);
+const CommunityContexts = createContext<CommunityContextValue | null>(null);
 
 export interface CommunityProviderProps {
   children: ReactNode;
