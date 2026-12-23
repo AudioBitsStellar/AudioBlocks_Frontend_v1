@@ -20,6 +20,7 @@ import RouteProgress from '@/components/ui/RouteProgress';
 import WebVitalsReporter from '@/components/WebVitalsReporter';
 import PrivyAuthProvider from '@/context/PrivyAuthProvider';
 import Provider from '@/context/provider';
+import { ThemeProvider } from '@/context/ThemeProvider';
 import { UserPreferencesProvider } from '@/context/UserPreferencesContext';
 import type { Metadata } from 'next';
 const geistSans = Geist({
@@ -58,7 +59,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html suppressHydrationWarning lang="en">
       <head>
         <ThemeScript />
         {/* #815 — runtime feature-flag overrides. `beforeInteractive` loads this
@@ -73,7 +74,8 @@ export default function RootLayout({
             their own. reducedMotion="user" makes every motion.* component
             in the app honor the OS preference automatically. */}
         <MotionConfig reducedMotion="user">
-          <MswProvider>
+          <ThemeProvider>
+            <MswProvider>
             <PrivyAuthProvider>
               <Provider>
                 <UserPreferencesProvider>
@@ -100,6 +102,7 @@ export default function RootLayout({
               </Provider>
             </PrivyAuthProvider>
           </MswProvider>
+          </ThemeProvider>
         </MotionConfig>
       </body>
     </html>
