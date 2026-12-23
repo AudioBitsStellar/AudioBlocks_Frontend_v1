@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { House, ListMusic, BarChart2, Users, Receipt } from 'lucide-react';
+import { House, ListMusic, BarChart2, Users, Receipt, MessageSquare, Scale } from 'lucide-react';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { FollowedPlaylistsList } from '@/components/playlist/FollowedPlaylistsList';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -14,6 +14,8 @@ const navItems = [
   { name: 'Library', href: '/dashboard/library', icon: ListMusic },
   { name: 'My Playlist', href: '/dashboard/playlist', icon: ListMusic },
   { name: 'Transaction History', href: '/dashboard/transactions', icon: Receipt },
+  { name: 'Messages', href: '/dashboard/messages', icon: MessageSquare },
+  { name: 'Royalty Splits', href: '/dashboard/collaborators/royalties', icon: Scale },
   { name: 'Metrics', href: '#', icon: BarChart2 },
   // #637: the community page has no backend support yet.
   {

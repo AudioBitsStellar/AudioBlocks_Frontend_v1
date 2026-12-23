@@ -131,12 +131,26 @@ export default function SettingsPage() {
   return (
     <div className="max-w-2xl mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold text-white mb-8">Settings</h1>
-      <Link
-        className="mb-8 inline-flex rounded-full border border-gray-700 px-4 py-2 text-sm font-semibold text-white hover:bg-white/5"
-        href="/dashboard/plans"
-      >
-        View subscription plans
-      </Link>
+      <div className="mb-8 flex flex-wrap gap-3">
+        <Link
+          className="inline-flex rounded-full border border-gray-700 px-4 py-2 text-sm font-semibold text-white hover:bg-white/5"
+          href="/dashboard/plans"
+        >
+          View subscription plans
+        </Link>
+        <Link
+          className="inline-flex rounded-full border border-gray-700 px-4 py-2 text-sm font-semibold text-white hover:bg-white/5"
+          href="/dashboard/settings/appearance"
+        >
+          Appearance
+        </Link>
+        <Link
+          className="inline-flex rounded-full border border-gray-700 px-4 py-2 text-sm font-semibold text-white hover:bg-white/5"
+          href="/dashboard/settings/linked-accounts"
+        >
+          Manage social &amp; payout accounts
+        </Link>
+      </div>
 
       <section className="mb-10">
         <h2 className="text-lg font-semibold text-white mb-4">Linked Accounts</h2>
