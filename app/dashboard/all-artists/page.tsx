@@ -68,15 +68,18 @@ function AllArtistsContent() {
       </div>
 
       <div className="mb-8 flex items-center gap-4">
-        <Link href="/dashboard">
-          <Button
-            className="border-border-dark bg-surface-input text-on-muted hover:bg-surface-hover"
-            size="icon"
-            variant="outline"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-        </Link>
+        {/* A single link styled as a button: nesting a <button> inside an <a> is invalid,
+            and the icon-only control needs an accessible name. */}
+        <Button
+          asChild
+          className="border-border-dark bg-surface-input text-on-muted hover:bg-surface-hover"
+          size="icon"
+          variant="outline"
+        >
+          <Link aria-label="Back to dashboard" href="/dashboard">
+            <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+          </Link>
+        </Button>
         <h1 className="font-poppins text-2xl font-semibold text-white">All Artists</h1>
       </div>
 

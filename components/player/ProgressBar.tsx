@@ -33,15 +33,18 @@ export const ProgressBar = memo(function ProgressBar({
   const savedVolumeRef = useRef(1);
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [previewTime, setPreviewTime] = useState<number | null>(null);
-  const isFiniteDuration = Number.isFinite(duration) && duration > 0;
+
+  const isDurationFinite = Number.isFinite(duration) && duration > 0;
 
   const paint = useCallback(
     (time: number) => {
       const range = rangeRef.current;
       if (range) {
         range.value = String(time);
-        const pct = isFiniteDuration ? (time / duration) * 100 : 0;
-        range.style.background = `linear-gradient(to right, #B6195B 0%, #B6195B ${pct}%, rgb(82,82,82) ${pct}%, rgb(82,82,82) 100%)`;
+        const pct = isDurationFinite ? (time / duration) * 100 : 0;
+        range.style.background = isDurationFinite
+          ? `linear-gradient(to right, #B6195B 0%, #B6195B ${pct}%, rgb(82,82,82) ${pct}%, rgb(82,82,82) 100%)`
+          : 'rgb(82,82,82)';
         range.setAttribute('aria-valuenow', String(Math.floor(time)));
         range.setAttribute('aria-valuetext', `${formatDuration(time)} of ${formatDuration(duration)}`);
       }
@@ -49,7 +52,7 @@ export const ProgressBar = memo(function ProgressBar({
         currentTimeRef.current.textContent = formatDuration(time);
       }
     },
-    [duration, isFiniteDuration]
+    [duration, isDurationFinite]
   );
 
   // Reset the scrubber to 0 whenever the track changes
@@ -78,7 +81,7 @@ export const ProgressBar = memo(function ProgressBar({
 
   const computePreviewTime = useCallback(
     (clientX: number) => {
-      if (!isFiniteDuration) return null;
+      if (!isDurationFinite) return null;
       const range = rangeRef.current;
       if (!range) return null;
       const rect = range.getBoundingClientRect();
@@ -86,11 +89,11 @@ export const ProgressBar = memo(function ProgressBar({
       const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
       return ratio * duration;
     },
-    [duration, isFiniteDuration]
+    [duration, isDurationFinite]
   );
 
   const startScrub = useCallback(() => {
-    if (!isFiniteDuration) return;
+    if (!isDurationFinite) return;
     scrubbingRef.current = true;
     setIsScrubbing(true);
     const audio = audioRef.current;
@@ -98,7 +101,7 @@ export const ProgressBar = memo(function ProgressBar({
       savedVolumeRef.current = audio.volume;
       audio.volume = Math.min(audio.volume, 0.35);
     }
-  }, [audioRef, isFiniteDuration]);
+  }, [audioRef, isDurationFinite]);
 
   const endScrub = useCallback(() => {
     scrubbingRef.current = false;
@@ -126,7 +129,6 @@ export const ProgressBar = memo(function ProgressBar({
 
   const handleSeek = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (!isFiniteDuration) return;
       const newTime = Number(e.target.value);
       setPreviewTime(newTime);
       if (audioRef.current) {
@@ -134,10 +136,10 @@ export const ProgressBar = memo(function ProgressBar({
       }
       paint(newTime);
     },
-    [audioRef, isFiniteDuration, paint]
+    [audioRef, paint]
   );
 
-  const previewPct = previewTime !== null && isFiniteDuration ? (previewTime / duration) * 100 : 0;
+  const previewPct = previewTime !== null && isDurationFinite ? (previewTime / duration) * 100 : 0;
 
   return (
     <div className="flex items-center gap-2">
@@ -155,19 +157,19 @@ export const ProgressBar = memo(function ProgressBar({
         <input
           ref={rangeRef}
           aria-label="Track position"
-          aria-valuemax={isFiniteDuration ? duration : 0}
+          aria-valuemax={isDurationFinite ? duration : 0}
           aria-valuemin={0}
-          className="w-full h-1 bg-gray-600 rounded appearance-none cursor-pointer accent-[#D2045B] disabled:cursor-not-allowed disabled:opacity-50"
+          className={`w-full h-1 bg-gray-600 rounded appearance-none ${isDurationFinite ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'} accent-[#D2045B]`}
           defaultValue={0}
-          disabled={!isFiniteDuration}
-          max={isFiniteDuration ? duration : 0}
+          disabled={!isDurationFinite}
+          max={isDurationFinite ? duration : 0}
           min={0}
           role="slider"
           step={1}
           type="range"
           onChange={handleSeek}
         />
-        {previewTime !== null && (
+        {previewTime !== null && isDurationFinite && (
           <div
             className="pointer-events-none absolute -top-7 -translate-x-1/2 rounded bg-black px-1.5 py-0.5 text-[10px] text-white shadow"
             role="tooltip"

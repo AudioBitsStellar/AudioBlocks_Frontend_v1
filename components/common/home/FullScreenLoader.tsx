@@ -3,7 +3,11 @@ import { Loader2 } from 'lucide-react';
 
 const FullScreenLoader = () => {
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-transparent bg-opacity-60 backdrop-blur-sm">
+    <div
+      aria-label="Loading"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-transparent bg-opacity-60 backdrop-blur-sm"
+      role="status"
+    >
       <div className="relative w-20 h-20">
         <div className="absolute inset-0 rounded-full border-4 border-[#D2045B] animate-ping opacity-30"></div>
 

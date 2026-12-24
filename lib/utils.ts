@@ -38,18 +38,12 @@ export function formatCount(num: number): string {
 }
 
 /**
- * Formats a duration in seconds into an audio timestamp.
- *
- * @example
- * ```ts
- * formatDuration(59); // '0:59'
- * formatDuration(4500); // '1:15:00'
- * formatDuration(Infinity); // '--:--'
- * ```
+ * Formats a duration in seconds into a human-readable time string.
+ * Returns '--:--' for non-finite (NaN, Infinity), negative, or missing values.
+ * Returns 'h:mm:ss' for durations >= 1 hour (3600 seconds), otherwise 'm:ss'.
  *
  * @param seconds - Duration in seconds.
- * @returns `'--:--'` for non-finite or negative values, `'h:mm:ss'` for an
- *   hour or longer, or `'m:ss'` below that.
+ * @returns Formatted time string (e.g. '0:59', '1:15:00', or '--:--').
  */
 export function formatDuration(seconds?: number | null): string {
   if (seconds === undefined || seconds === null || !Number.isFinite(seconds) || seconds < 0) {
@@ -65,4 +59,3 @@ export function formatDuration(seconds?: number | null): string {
   }
   return `${minutes}:${secs.toString().padStart(2, '0')}`;
 }
-

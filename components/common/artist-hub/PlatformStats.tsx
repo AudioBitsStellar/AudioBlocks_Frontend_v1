@@ -9,7 +9,8 @@ const StatItem = ({ label, value }: { label: string; value: string | number }) =
 
 /**
  * Platform statistics component
- * TODO: Integrate with backend API to fetch Soroban contract stats
+ * Counts remain unavailable until a backend statistics source is connected.
+ * Placeholders avoid presenting fabricated platform totals.
  */
 const PlatformStats = () => {
   return (

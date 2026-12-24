@@ -35,8 +35,14 @@ jobs:
           URL: ${{ vars.PRODUCTION_URL }}
         run: |
           if [ -z "$URL" ]; then
-            echo "::error::vars.PRODUCTION_URL is not set — see docs/SYNTHETIC_MONITORING.md"
-            exit 1
+            # Not an outage: production is not configured yet, so there is
+            # nothing to probe. Warn (visible in the run summary) instead of
+            # failing, so the alert job does not open a false incident issue
+            # every 10 minutes. Once vars.PRODUCTION_URL is set on the
+            # production environment, this check runs for real.
+            echo "::warning::vars.PRODUCTION_URL is not set — skipping home check. See docs/SYNTHETIC_MONITORING.md"
+            echo "home: skipped (PRODUCTION_URL not configured)"
+            exit 0
           fi
           start=$(date +%s%N)
           code=$(curl -sS -L --max-redirs 5 --proto '=https' --proto-redir '=https' -o /dev/null -w '%{http_code}' --max-time 10 "$URL")
@@ -62,8 +68,12 @@ jobs:
           STREAM_URL: ${{ vars.PRODUCTION_STREAM_URL }}
         run: |
           if [ -z "$PLAYBACK_URL" ] || [ -z "$STREAM_URL" ]; then
-            echo "::error::PRODUCTION_PLAYBACK_URL and PRODUCTION_STREAM_URL are required — see docs/SYNTHETIC_MONITORING.md"
-            exit 1
+            # Same as the home check: missing configuration is not a playback
+            # outage. Warn and skip instead of failing, so no false incident
+            # issue is opened until the variables are configured.
+            echo "::warning::PRODUCTION_PLAYBACK_URL and/or PRODUCTION_STREAM_URL are not set — skipping playback check. See docs/SYNTHETIC_MONITORING.md"
+            echo "playback: skipped (PRODUCTION_PLAYBACK_URL / PRODUCTION_STREAM_URL not configured)"
+            exit 0
           fi
 
           start=$(date +%s%N)

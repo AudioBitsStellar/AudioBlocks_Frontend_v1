@@ -69,7 +69,7 @@ export default function AutoStackedCards({
 
   // Auto-advance cards
   useEffect(() => {
-    if (isHovered && pauseOnHover) return;
+    if (cards.length < 2 || (isHovered && pauseOnHover)) return;
 
     intervalRef.current = setInterval(() => {
       setCurrentIndex((prev) => (prev + 1) % cards.length);
@@ -83,7 +83,7 @@ export default function AutoStackedCards({
 
   // Progress bar animation
   useEffect(() => {
-    if (isHovered && pauseOnHover) return;
+    if (cards.length < 2 || (isHovered && pauseOnHover)) return;
 
     setProgress(0);
     const startTime = Date.now();
@@ -103,7 +103,7 @@ export default function AutoStackedCards({
     return () => {
       if (progressRef.current) clearTimeout(progressRef.current);
     };
-  }, [currentIndex, interval, isHovered, pauseOnHover]);
+  }, [cards.length, currentIndex, interval, isHovered, pauseOnHover]);
 
   const handleMouseEnter = () => {
     if (pauseOnHover) {
@@ -125,6 +125,8 @@ export default function AutoStackedCards({
       setProgress(0);
     }
   };
+
+  if (cards.length === 0) return <p role="status">No cards available</p>;
 
   return (
     <div className="flex flex-col items-center space-y-6">
@@ -283,6 +285,9 @@ export default function AutoStackedCards({
           {cards.map((_, index) => (
             <button
               key={index}
+              aria-label={`Go to card ${index + 1}`}
+              aria-pressed={index === currentIndex}
+              type="button"
               className={`relative w-12 h-2 rounded-full overflow-hidden transition-all duration-300 ${
                 index === currentIndex ? 'bg-gray-300' : 'bg-gray-200 hover:bg-gray-250'
               }`}
