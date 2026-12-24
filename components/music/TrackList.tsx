@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { Flag, Play, Plus } from 'lucide-react';
 import { ReportDialog } from '@/components/common/ReportDialog';
 import { usePlayback, type Track } from '@/context/PlaybackContext';
@@ -25,7 +25,7 @@ interface TrackListProps {
   maxHeight?: number | string;
 }
 
-export default function TrackList({
+function TrackList({
   tracks,
   virtualizeThreshold = VIRTUALIZATION_THRESHOLD,
   maxHeight = 600,
@@ -34,12 +34,24 @@ export default function TrackList({
   const allowExplicit = useOptionalUserPreferences()?.preferences.showExplicitContent ?? false;
   const [reportTrack, setReportTrack] = useState<Track | null>(null);
 
+  const availability = useMemo(
+    () =>
+      tracks.map((track) => {
+        const explicitHidden = isTrackHiddenByExplicitFilter(track, allowExplicit);
+        return { explicitHidden, available: isTrackAvailable(track) && !explicitHidden };
+      }),
+    [tracks, allowExplicit],
+  );
+
+  const handlePlay = useCallback((track: Track) => playTrack(track), [playTrack]);
+  const handleQueue = useCallback((track: Track) => addToQueue(track), [addToQueue]);
+  const closeReport = useCallback(() => setReportTrack(null), []);
+
   return (
     <>
       <ol aria-label="Tracks" className="divide-y divide-border-dark">
         {tracks.map((track, index) => {
-          const explicitHidden = isTrackHiddenByExplicitFilter(track, allowExplicit);
-          const available = isTrackAvailable(track) && !explicitHidden;
+          const { explicitHidden, available } = availability[index];
           return (
             <li
               key={`${track.id}-${index}`}
@@ -51,7 +63,7 @@ export default function TrackList({
                 className="rounded-full p-2 disabled:opacity-40"
                 disabled={!available}
                 type="button"
-                onClick={() => playTrack(track)}
+                onClick={() => handlePlay(track)}
               >
                 <Play aria-hidden="true" size={18} />
               </button>
@@ -89,7 +101,7 @@ export default function TrackList({
                 className="rounded p-2 disabled:opacity-40"
                 disabled={!available}
                 type="button"
-                onClick={() => addToQueue(track)}
+                onClick={() => handleQueue(track)}
               >
                 <Plus aria-hidden="true" size={18} />
               </button>
@@ -110,9 +122,11 @@ export default function TrackList({
         <ReportDialog
           open
           target={{ kind: 'song', id: reportTrack.id }}
-          onClose={() => setReportTrack(null)}
+          onClose={closeReport}
         />
       )}
     </>
   );
 }
+
+export default memo(TrackList);
