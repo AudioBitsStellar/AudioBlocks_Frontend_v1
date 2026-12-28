@@ -10,6 +10,15 @@ vi.mock('next/image', () => ({
   ),
 }));
 
+vi.mock('@/hooks/usePlatformStats', () => ({
+  usePlatformStats: () => ({
+    stats: { artists: 1234, songs: 5678, albums: 90, streamers: 4321 },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+}));
+
 afterEach(cleanup);
 
 // This component has no async data states or CTA handlers yet.

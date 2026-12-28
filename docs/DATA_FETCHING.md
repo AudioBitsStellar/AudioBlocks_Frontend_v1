@@ -46,6 +46,23 @@ export function createQueryClient(): QueryClient {
 
 Devtools are mounted in development only inside `context/provider.tsx`.
 
+## Shared API client
+
+All backend requests should go through `apiClient` from `lib/apiClient.ts` rather than calling `fetch` directly. It reads `NEXT_PUBLIC_API_URL` through `getValidatedEnv()` once, normalizes a base URL ending in `/api`, attaches the `audioblocks_jwt` cookie as `Authorization: Bearer <token>`, adds `X-Request-Id`, retries transient failures, and handles `401` by refreshing the token and re-verifying the server session.
+
+```typescript
+import apiClient from '@/lib/apiClient';
+
+// GET /api/artist?page=1&limit=12
+const response = await apiClient.get('/api/artist?page=1&limit=12');
+const artists = response.data;
+
+// POST /api/playlists with a JSON body
+await apiClient.post('/api/playlists', { name: 'My playlist' });
+```
+
+Endpoints start with `/api/...` and are joined to `NEXT_PUBLIC_API_URL` with any trailing `/api` removed, so both `https://api.example.com` and `https://api.example.com/api` work in staging and production. Do not read the env var or set the auth header in individual hooks; `apiClient` owns both, and `clearSession()`/`refreshAccessToken()` keep logout and token refresh consistent. For direct `fetch` calls that cannot use the client, use `getApiUrl(path)` from `lib/apiUrl.ts` and still send the bearer token through `AUTH.TOKEN_HEADER`.
+
 ## Custom Hooks Pattern
 
 All data fetching should go through custom hooks in the `hooks/` directory. This centralizes API logic and makes components cleaner.

@@ -65,9 +65,9 @@ export async function refreshAccessToken(): Promise<string> {
     const token = payload?.user?.token ?? payload?.accessToken ?? payload?.token;
     const nextRefreshToken = payload?.user?.refreshToken ?? payload?.refreshToken;
     if (!token) throw new AuthError('Token refresh returned no access token');
-    Cookies.set(AUTH.COOKIE_NAME, token, AUTH.COOKIE_OPTIONS);
-    if (nextRefreshToken)
-      Cookies.set(AUTH.REFRESH_COOKIE_NAME, nextRefreshToken, AUTH.COOKIE_OPTIONS);
+    // Verify the refreshed token with the Next.js session endpoint before
+    // writing cookies: a token the server rejects must never become the
+    // client's active session.
     const sessionResponse = await fetch('/api/session', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -76,6 +76,9 @@ export async function refreshAccessToken(): Promise<string> {
     if (!sessionResponse.ok) {
       throw new AuthError('Refreshed token could not establish a verified session');
     }
+    Cookies.set(AUTH.COOKIE_NAME, token, AUTH.COOKIE_OPTIONS);
+    if (nextRefreshToken)
+      Cookies.set(AUTH.REFRESH_COOKIE_NAME, nextRefreshToken, AUTH.COOKIE_OPTIONS);
     return token;
   })().finally(() => {
     refreshPromise = null;

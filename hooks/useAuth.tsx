@@ -4,6 +4,7 @@ import Cookies from 'js-cookie';
 import { toast } from 'sonner';
 import { trackEvent } from '@/lib/analytics';
 import apiClient from '@/lib/apiClient';
+import { AUTH } from '@/lib/constants';
 
 /**
  * Distinguishes a user declining/cancelling a wallet signature prompt from a
@@ -31,6 +32,15 @@ async function establishServerSession(token: string) {
     body: JSON.stringify({ token }),
   });
   if (!response.ok) throw new Error('The server could not verify this session');
+}
+
+/**
+ * Persists the browser-readable access token only after the verified HttpOnly
+ * session exists, so middleware never redirects a fresh login away and the
+ * cookie carries the shared Secure/SameSite/expiry flags.
+ */
+function storeAuthCookie(token: string) {
+  Cookies.set(AUTH.COOKIE_NAME, token, AUTH.COOKIE_OPTIONS);
 }
 
 export const Auth = () => {
@@ -87,7 +97,7 @@ export const Auth = () => {
 
       const token = response.data.user.token;
       await establishServerSession(token);
-      Cookies.set('audioblocks_jwt', token);
+      storeAuthCookie(token);
       toast.success(response.data?.message);
       return response.data;
     } catch (error: any) {
@@ -105,7 +115,7 @@ export const Auth = () => {
 
           const registerToken = registerResponse.data?.user?.token;
           await establishServerSession(registerToken);
-          Cookies.set('audioblocks_jwt', registerToken);
+          storeAuthCookie(registerToken);
           toast.success(registerResponse.data?.message);
           trackEvent('signup', { role, method: 'wallet_signature' });
           return registerResponse.data;
