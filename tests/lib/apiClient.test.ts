@@ -69,6 +69,53 @@ describe('apiClient', () => {
     );
   });
 
+  it('attaches the access token cookie as a Bearer header', async () => {
+    vi.mocked(Cookies.get).mockImplementation((name) =>
+      name === 'audioblocks_jwt' ? 'token-123' : undefined
+    );
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      json: async () => ({ ok: true }),
+    } as unknown as Response);
+
+    await apiClient.get('/api/profile');
+
+    const [url, init] = vi.mocked(fetch).mock.calls[0];
+    expect(String(url)).toBe('http://localhost:3000/api/profile');
+    const headers = new Headers(init?.headers);
+    expect(headers.get('Authorization')).toBe('Bearer token-123');
+  });
+
+  it('does not accept refreshed cookies when the session endpoint rejects them', async () => {
+    vi.mocked(Cookies.get).mockImplementation((name) =>
+      name === 'audioblocks_refresh_token' ? 'refresh-token' : 'expired-token'
+    );
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/auth/refresh')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers(),
+          json: async () => ({ accessToken: 'unverified-token' }),
+        } as Response;
+      }
+      if (url === '/api/session') {
+        return { ok: false, status: 401, headers: new Headers() } as Response;
+      }
+      return { ok: false, status: 401, headers: new Headers() } as Response;
+    });
+
+    await expect(apiClient.get('/protected')).rejects.toThrow(AuthError);
+    expect(Cookies.set).not.toHaveBeenCalledWith(
+      'audioblocks_jwt',
+      'unverified-token',
+      expect.anything()
+    );
+  });
+
   it('categorizes 404 as NotFoundError', async () => {
     vi.mocked(fetch).mockResolvedValueOnce({
       ok: false,

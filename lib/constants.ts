@@ -87,6 +87,8 @@ export const AUTH = {
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'strict' as const,
     path: '/',
+    // Matches the 7-day HttpOnly session cookie lifetime in app/api/session.
+    expires: 7,
   },
 } as const;
 

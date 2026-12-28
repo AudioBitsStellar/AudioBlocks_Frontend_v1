@@ -105,6 +105,8 @@ const BuyButton = ({ tokenId, price, label, artistName, songTitle }: BuyButtonPr
       queryClient.invalidateQueries({ queryKey: ['marketplace'] });
       queryClient.invalidateQueries({ queryKey: ['nft'] });
       queryClient.invalidateQueries({ queryKey: ['collection'] });
+      // The buyer's Collection page reads `['owned-collection', address]`.
+      queryClient.invalidateQueries({ queryKey: ['owned-collection'] });
 
       setShowConfirm(false);
       setNetworkFee(null);

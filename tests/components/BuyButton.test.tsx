@@ -470,6 +470,7 @@ describe('BuyButton', () => {
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['marketplace'] });
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['nft'] });
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['collection'] });
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['owned-collection'] });
       await waitFor(() => {
         expect(screen.queryByRole('dialog', { name: 'Confirm purchase' })).not.toBeInTheDocument();
       });
