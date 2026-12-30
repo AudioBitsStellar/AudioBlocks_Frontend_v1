@@ -17,6 +17,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { AUTH } from '@/lib/constants';
+import { isJwtExpired } from '@/lib/jwt';
 import { isMaintenanceModeEnabled } from '@/lib/maintenance';
 
 const PROTECTED_PREFIXES = ['/dashboard', '/profile', '/onboarding'];
@@ -106,18 +107,6 @@ function applyFramePolicy(response: NextResponse, pathname: string): NextRespons
   return response;
 }
 
-function isExpiredJwt(tokenValue: string): boolean {
-  try {
-    const parts = tokenValue.split('.');
-    if (parts.length !== 3) return true;
-    const payload = JSON.parse(atob(parts[1]));
-    if (typeof payload.exp !== 'number') return false;
-    return Date.now() / 1000 > payload.exp;
-  } catch {
-    return true;
-  }
-}
-
 export default function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
@@ -148,7 +137,7 @@ export default function middleware(req: NextRequest) {
   // Client-readable JWT/Privy cookies are not authorization evidence here:
   // /api/session verifies the backend token before this cookie is issued.
   const sessionCookie = req.cookies.get(AUTH.SESSION_COOKIE_NAME);
-  const isAuthenticated = !!(sessionCookie && !isExpiredJwt(sessionCookie.value));
+  const isAuthenticated = !!(sessionCookie && !isJwtExpired(sessionCookie.value));
 
   if (!isAuthenticated) {
     const loginUrl = new URL(LOGIN_PATH, req.url);
