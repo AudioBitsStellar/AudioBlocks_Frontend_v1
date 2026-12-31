@@ -39,14 +39,14 @@ export function formatCount(num: number): string {
 
 /**
  * Formats a duration in seconds into a human-readable time string.
- * Returns '--:--' for non-finite (NaN, Infinity) or negative values.
+ * Returns '--:--' for non-finite (NaN, Infinity), negative, or missing values.
  * Returns 'h:mm:ss' for durations >= 1 hour (3600 seconds), otherwise 'm:ss'.
  *
  * @param seconds - Duration in seconds.
  * @returns Formatted time string (e.g. '0:59', '1:15:00', or '--:--').
  */
-export function formatDuration(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) {
+export function formatDuration(seconds?: number | null): string {
+  if (seconds === undefined || seconds === null || !Number.isFinite(seconds) || seconds < 0) {
     return '--:--';
   }
   const totalSeconds = Math.floor(seconds);
